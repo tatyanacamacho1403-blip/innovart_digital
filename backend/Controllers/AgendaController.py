@@ -1,19 +1,34 @@
 from flask import current_app, g, jsonify, request
+from contextlib import suppress
+from datetime import date, time
 import uuid
+
+
+def _close_cursor(cursor):
+    # Flask-MySQLdb administra la conexión; solo se libera el cursor.
+    with suppress(Exception):
+        cursor.close()
+
+
+def _rollback(connection):
+    with suppress(Exception):
+        connection.rollback()
 
 
 class AgendaController:
     def list(self):
         mysql = current_app.mysql
         cursor = mysql.connection.cursor()
-        cursor.execute(
-            """SELECT AGE_ID, AGE_UUID, AGE_FECHA, AGE_HORA, AGE_USU_ID, AGE_SER_ID, AGE_PAG_ID,
-                      AGE_DIRECCION, AGE_DESCRIPCION
-               FROM T_AGENDA WHERE AGE_USU_ID = %s ORDER BY AGE_FECHA, AGE_HORA""",
-            (g.user_id,),
-        )
-        agendas = cursor.fetchall()
-        cursor.close()
+        try:
+            cursor.execute(
+                """SELECT AGE_ID, AGE_UUID, AGE_FECHA, AGE_HORA, AGE_USU_ID, AGE_SER_ID, AGE_PAG_ID,
+                          AGE_DIRECCION, AGE_DESCRIPCION
+                   FROM T_AGENDA WHERE AGE_USU_ID = %s ORDER BY AGE_FECHA, AGE_HORA""",
+                (g.user_id,),
+            )
+            agendas = cursor.fetchall()
+        finally:
+            _close_cursor(cursor)
         return jsonify([{
             "id": row[0], "uuid": str(row[1]), "fecha": str(row[2]),
             "hora": str(row[3]), "usuario_id": row[4],
@@ -24,14 +39,16 @@ class AgendaController:
     def get(self, id):
         mysql = current_app.mysql
         cursor = mysql.connection.cursor()
-        cursor.execute(
-            """SELECT AGE_ID, AGE_UUID, AGE_FECHA, AGE_HORA, AGE_USU_ID, AGE_SER_ID,
-                      AGE_PAG_ID, AGE_DIRECCION, AGE_DESCRIPCION
-               FROM T_AGENDA WHERE AGE_ID = %s AND AGE_USU_ID = %s""",
-            (id, g.user_id),
-        )
-        row = cursor.fetchone()
-        cursor.close()
+        try:
+            cursor.execute(
+                """SELECT AGE_ID, AGE_UUID, AGE_FECHA, AGE_HORA, AGE_USU_ID, AGE_SER_ID,
+                          AGE_PAG_ID, AGE_DIRECCION, AGE_DESCRIPCION
+                   FROM T_AGENDA WHERE AGE_ID = %s AND AGE_USU_ID = %s""",
+                (id, g.user_id),
+            )
+            row = cursor.fetchone()
+        finally:
+            _close_cursor(cursor)
         if row is None:
             return jsonify({"mensaje": "Agenda no encontrada"}), 404
         return jsonify({
@@ -47,7 +64,17 @@ class AgendaController:
         fecha, hora, servicio_id = data.get("fecha"), data.get("hora"), data.get("servicio_id")
         direccion = data.get("direccion")
         descripcion = data.get("descripcion")
-        if not fecha or not hora or not servicio_id or not direccion or not descripcion:
+
+        try:
+            date.fromisoformat(fecha)
+            time.fromisoformat(hora)
+            servicio_id = int(servicio_id)
+            if servicio_id <= 0:
+                raise ValueError
+        except (TypeError, ValueError):
+            return jsonify({"mensaje": "La fecha, la hora o el servicio no tienen un formato válido"}), 400
+
+        if not direccion or not descripcion:
             return jsonify({"mensaje": "Fecha, hora, servicio, dirección y descripción son obligatorios"}), 400
         if not isinstance(direccion, str) or not isinstance(descripcion, str):
             return jsonify({"mensaje": "Dirección y descripción deben ser texto"}), 400
@@ -65,10 +92,10 @@ class AgendaController:
             mysql.connection.commit()
             new_id = cursor.lastrowid
         except Exception:
-            mysql.connection.rollback()
+            _rollback(mysql.connection)
             raise
         finally:
-            cursor.close()
+            _close_cursor(cursor)
         return jsonify({"mensaje": "Agenda creada correctamente", "id": new_id, "uuid": agenda_uuid}), 201
 
     def update(self, id):
@@ -86,18 +113,23 @@ class AgendaController:
             return jsonify({"mensaje": "La descripción no puede estar vacía"}), 400
         mysql = current_app.mysql
         cursor = mysql.connection.cursor()
-        cursor.execute(
-            "UPDATE T_AGENDA SET AGE_FECHA = %s, AGE_HORA = %s, AGE_SER_ID = %s, AGE_DIRECCION = COALESCE(%s, AGE_DIRECCION), AGE_DESCRIPCION = COALESCE(%s, AGE_DESCRIPCION) WHERE AGE_ID = %s AND AGE_USU_ID = %s",
-            (fecha, hora, servicio_id, direccion.strip() if direccion is not None else None, descripcion.strip() if descripcion is not None else None, id, g.user_id),
-        )
-        changed = cursor.rowcount
-        if changed == 0:
-            cursor.execute("SELECT AGE_ID FROM T_AGENDA WHERE AGE_ID = %s AND AGE_USU_ID = %s", (id, g.user_id))
-            exists = cursor.fetchone() is not None
-        else:
-            exists = True
-        mysql.connection.commit()
-        cursor.close()
+        try:
+            cursor.execute(
+                "UPDATE T_AGENDA SET AGE_FECHA = %s, AGE_HORA = %s, AGE_SER_ID = %s, AGE_DIRECCION = COALESCE(%s, AGE_DIRECCION), AGE_DESCRIPCION = COALESCE(%s, AGE_DESCRIPCION) WHERE AGE_ID = %s AND AGE_USU_ID = %s",
+                (fecha, hora, servicio_id, direccion.strip() if direccion is not None else None, descripcion.strip() if descripcion is not None else None, id, g.user_id),
+            )
+            changed = cursor.rowcount
+            if changed == 0:
+                cursor.execute("SELECT AGE_ID FROM T_AGENDA WHERE AGE_ID = %s AND AGE_USU_ID = %s", (id, g.user_id))
+                exists = cursor.fetchone() is not None
+            else:
+                exists = True
+            mysql.connection.commit()
+        except Exception:
+            _rollback(mysql.connection)
+            raise
+        finally:
+            _close_cursor(cursor)
         if not exists:
             return jsonify({"mensaje": "Agenda no encontrada"}), 404
         return jsonify({"mensaje": "Agenda actualizada correctamente"}), 200
@@ -105,10 +137,15 @@ class AgendaController:
     def delete(self, id):
         mysql = current_app.mysql
         cursor = mysql.connection.cursor()
-        cursor.execute("DELETE FROM T_AGENDA WHERE AGE_ID = %s AND AGE_USU_ID = %s", (id, g.user_id))
-        mysql.connection.commit()
-        changed = cursor.rowcount
-        cursor.close()
+        try:
+            cursor.execute("DELETE FROM T_AGENDA WHERE AGE_ID = %s AND AGE_USU_ID = %s", (id, g.user_id))
+            changed = cursor.rowcount
+            mysql.connection.commit()
+        except Exception:
+            _rollback(mysql.connection)
+            raise
+        finally:
+            _close_cursor(cursor)
         if changed == 0:
             return jsonify({"mensaje": "Agenda no encontrada"}), 404
         return jsonify({"mensaje": "Agenda eliminada correctamente"}), 200

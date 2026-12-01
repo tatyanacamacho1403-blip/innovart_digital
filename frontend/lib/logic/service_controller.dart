@@ -34,6 +34,7 @@ class ServiceController extends ChangeNotifier {
             (item) =>
                 ServiceCatalogItem.fromApi(Map<String, dynamic>.from(item)),
           )
+          .where((item) => item.isActive)
           .toList();
     } catch (exception) {
       error = exception is ApiException
@@ -65,6 +66,7 @@ class ServiceController extends ChangeNotifier {
             (item) =>
                 ServiceCatalogItem.fromApi(Map<String, dynamic>.from(item)),
           )
+          .where((item) => item.isActive)
           .toList();
       _services
         ..clear()

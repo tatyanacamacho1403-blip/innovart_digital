@@ -4,12 +4,14 @@ class ServiceCatalogItem {
     required this.name,
     this.description = '',
     this.price,
+    this.isActive = true,
   });
 
   final int id;
   final String name;
   final String description;
   final num? price;
+  final bool isActive;
 
   factory ServiceCatalogItem.fromApi(Map<String, dynamic> json) {
     final id = json['id'] as int?;
@@ -19,7 +21,17 @@ class ServiceCatalogItem {
       name: json['nombre']?.toString() ?? 'Servicio',
       description: json['descripcion']?.toString() ?? '',
       price: num.tryParse(json['precio']?.toString() ?? ''),
+      isActive: _activeValue(json['estado']),
     );
+  }
+
+  static bool _activeValue(dynamic value) {
+    if (value is bool) return value;
+    final status = value?.toString().trim().toLowerCase();
+    return status == 'activo' ||
+        status == 'active' ||
+        status == '1' ||
+        status == 'true';
   }
 }
 

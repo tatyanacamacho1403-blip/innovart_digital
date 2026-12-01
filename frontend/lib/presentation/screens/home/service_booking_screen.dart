@@ -169,7 +169,20 @@ class _ServiceBookingScreenState extends State<ServiceBookingScreen> {
           const SizedBox(height: 14),
           const _ApiLimitNotice(),
           const SizedBox(height: 18),
-          FilledButton(onPressed: _continue, child: const Text('Continuar')),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              width: 190,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.purple,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: _continue,
+                child: const Text('Continuar'),
+              ),
+            ),
+          ),
         ],
       ),
     ),
@@ -293,15 +306,25 @@ class _BookingSummaryScreenState extends State<_BookingSummaryScreen> {
           child: const Text('Volver'),
         ),
         const SizedBox(height: 8),
-        FilledButton(
-          onPressed: _submitting ? null : _confirm,
-          child: _submitting
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Confirmar Cita'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(
+            width: 210,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.purple,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: _submitting ? null : _confirm,
+              child: _submitting
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Confirmar Cita'),
+            ),
+          ),
         ),
       ],
     ),
@@ -526,11 +549,11 @@ class _ApiLimitNotice extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(13),
     decoration: BoxDecoration(
-      color: const Color(0xFFFFF2D8),
+      color: const Color(0xFFF0EAFF),
       borderRadius: BorderRadius.circular(14),
     ),
     child: const Text(
-      'La API disponible registra servicio, fecha y hora. No guarda la dirección ni la descripción y no consulta disponibilidad; esos datos se muestran en esta solicitud, pero no quedan almacenados por el servidor.',
+      'La dirección y la descripción se envían al servidor junto con el servicio, la fecha y la hora.',
       style: TextStyle(fontSize: 12),
     ),
   );

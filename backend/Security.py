@@ -1,3 +1,4 @@
+from contextlib import suppress
 from flask import current_app, g, jsonify, request
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
@@ -55,9 +56,12 @@ def protect_request():
         return jsonify({"mensaje": "Token inválido"}), 401
 
     cursor = current_app.mysql.connection.cursor()
-    cursor.execute("SELECT USU_PER_ID FROM T_USUARIO WHERE USU_ID = %s", (g.user_id,))
-    account = cursor.fetchone()
-    cursor.close()
+    try:
+        cursor.execute("SELECT USU_PER_ID FROM T_USUARIO WHERE USU_ID = %s", (g.user_id,))
+        account = cursor.fetchone()
+    finally:
+        with suppress(Exception):
+            cursor.close()
     if account is None or int(account[0]) != g.person_id:
         return jsonify({"mensaje": "La sesión ya no es válida"}), 401
 

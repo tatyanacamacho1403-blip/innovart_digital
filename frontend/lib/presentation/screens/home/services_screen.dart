@@ -91,61 +91,104 @@ class ServicesScreen extends StatelessWidget {
                     : 1;
                 final cardWidth =
                     (constraints.maxWidth - 14 * (columns - 1)) / columns;
-                return Wrap(
-                  spacing: 14,
-                  runSpacing: 14,
-                  children: [
-                    for (final service in innovartServices)
-                      SizedBox(
-                        width: cardWidth,
-                        child: _ServiceCard(
-                          service: service,
-                          onTap: () => Navigator.push<void>(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => ServiceDetailsScreen(
-                                service: service,
-                                catalogItem: _catalogMatch(service),
-                                onViewAppointments: onViewAppointments,
-                                onSelectSection: onSelectSection,
+                return ListenableBuilder(
+                  listenable: ServiceController.instance,
+                  builder: (context, _) {
+                    final controller = ServiceController.instance;
+                    if (controller.error != null) {
+                      return _CatalogError(
+                        message: controller.error!,
+                        onRetry: () => _reloadCatalog(controller),
+                      );
+                    }
+                    if (controller.isLoading && controller.catalog.isEmpty) {
+                      return const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(28),
+                          child: CircularProgressIndicator(),
+                        ),
+                      );
+                    }
+                    if (controller.catalog.isEmpty) {
+                      return _CatalogError(
+                        message: 'El catálogo no tiene servicios activos.',
+                        onRetry: () => _reloadCatalog(controller),
+                      );
+                    }
+                    return Wrap(
+                      spacing: 14,
+                      runSpacing: 14,
+                      children: [
+                        for (final item in controller.catalog)
+                          SizedBox(
+                            width: cardWidth,
+                            child: _ServiceCard(
+                              service: _servicePresentation(item),
+                              onTap: () => Navigator.push<void>(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => ServiceDetailsScreen(
+                                    service: _servicePresentation(item),
+                                    catalogItem: item,
+                                    onViewAppointments: onViewAppointments,
+                                    onSelectSection: onSelectSection,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                  ],
+                      ],
+                    );
+                  },
                 );
               },
             ),
             const SizedBox(height: 24),
-            ListenableBuilder(
-              listenable: controller,
-              builder: (context, _) => controller.error == null
-                  ? const SizedBox.shrink()
-                  : _CatalogError(
-                      message: controller.error!,
-                      onRetry: () {
-                        final user = AuthService.instance.currentUser;
-                        if (user != null) {
-                          controller.loadFor(user);
-                        } else {
-                          controller.loadCatalog();
-                        }
-                      },
-                    ),
-            ),
           ],
         ),
       ),
     );
   }
 
-  ServiceCatalogItem? _catalogMatch(InnovartService service) {
-    final key = normalizeServiceName(service.name);
-    for (final item in ServiceController.instance.catalog) {
-      if (normalizeServiceName(item.name) == key) return item;
+  void _reloadCatalog(ServiceController controller) {
+    final user = AuthService.instance.currentUser;
+    if (user != null) {
+      controller.loadFor(user);
+    } else {
+      controller.loadCatalog();
     }
-    return null;
+  }
+
+  InnovartService _servicePresentation(ServiceCatalogItem item) {
+    final key = normalizeServiceName(item.name);
+    for (final known in innovartServices) {
+      if (normalizeServiceName(known.name) == key) {
+        return InnovartService(
+          name: item.name,
+          summary: item.description.isEmpty ? known.summary : item.description,
+          description: item.description.isEmpty
+              ? known.description
+              : item.description,
+          activities: known.activities,
+          benefits: known.benefits,
+          icon: known.icon,
+          tint: known.tint,
+          accent: known.accent,
+        );
+      }
+    }
+    return InnovartService(
+      name: item.name,
+      summary: item.description.isEmpty
+          ? 'Consulta los detalles de este servicio.'
+          : item.description,
+      description: item.description,
+      activities: const [],
+      benefits: const [],
+      icon: Icons.home_repair_service_outlined,
+      tint: AppColors.mint,
+      accent: AppColors.purple,
+    );
   }
 }
 

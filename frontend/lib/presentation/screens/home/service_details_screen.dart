@@ -141,58 +141,66 @@ class ServiceDetailsScreen extends StatelessWidget {
                         height: 1.55,
                       ),
                     ),
-                    const SizedBox(height: 22),
-                    Text(
-                      'Trabajos que comprende',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: AppColors.navy,
-                        fontFamily: 'Roboto',
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    for (final activity in service.activities)
-                      _BulletRow(icon: service.icon, text: activity),
-                    const SizedBox(height: 15),
-                    Text(
-                      'Beneficios para tu empresa',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: AppColors.navy,
-                        fontFamily: 'Roboto',
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    for (final benefit in service.benefits)
-                      _BulletRow(
-                        icon: Icons.check_circle_outline_rounded,
-                        text: benefit,
-                      ),
-                    const SizedBox(height: 22),
-                    SizedBox(
-                      height: 52,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [AppColors.purple, AppColors.violet],
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x286C19D2),
-                              blurRadius: 14,
-                              offset: Offset(0, 5),
-                            ),
-                          ],
+                    if (service.activities.isNotEmpty) ...[
+                      const SizedBox(height: 22),
+                      Text(
+                        'Trabajos que comprende',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: AppColors.navy,
+                          fontFamily: 'Roboto',
                         ),
-                        child: TextButton.icon(
-                          onPressed: () => _book(context),
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppColors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                      ),
+                      const SizedBox(height: 10),
+                      for (final activity in service.activities)
+                        _BulletRow(icon: service.icon, text: activity),
+                    ],
+                    if (service.benefits.isNotEmpty) ...[
+                      const SizedBox(height: 15),
+                      Text(
+                        'Beneficios para tu empresa',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: AppColors.navy,
+                          fontFamily: 'Roboto',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      for (final benefit in service.benefits)
+                        _BulletRow(
+                          icon: Icons.check_circle_outline_rounded,
+                          text: benefit,
+                        ),
+                    ],
+                    const SizedBox(height: 22),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: SizedBox(
+                        width: 220,
+                        height: 52,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [AppColors.purple, AppColors.violet],
                             ),
+                            borderRadius: BorderRadius.circular(14),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x286C19D2),
+                                blurRadius: 14,
+                                offset: Offset(0, 5),
+                              ),
+                            ],
                           ),
-                          icon: const Icon(Icons.calendar_month_rounded),
-                          label: const Text('Agendar Servicio'),
+                          child: TextButton.icon(
+                            onPressed: () => _book(context),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            icon: const Icon(Icons.calendar_month_rounded),
+                            label: const Text('Agendar Servicio'),
+                          ),
                         ),
                       ),
                     ),

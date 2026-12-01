@@ -1,4 +1,5 @@
 from flask import Flask, jsonify
+from contextlib import suppress
 from flask_cors import CORS
 from flask.json.provider import DefaultJSONProvider
 from flask_mysqldb import MySQL
@@ -36,9 +37,12 @@ def createApp():
     def health():
         try:
             cursor = mysql.connection.cursor()
-            cursor.execute("SELECT 1")
-            cursor.fetchone()
-            cursor.close()
+            try:
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+            finally:
+                with suppress(Exception):
+                    cursor.close()
             return jsonify({"status": "ok", "database": "connected"}), 200
         except Exception:
             app.logger.exception("Error verificando la conexión a MySQL")
